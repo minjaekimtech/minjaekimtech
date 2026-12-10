@@ -41,12 +41,14 @@ body.started #start { display: none }
 .cue b { color: #8EC5FF; font-weight: 700 }
 .cue i { font-style: normal; color: #6CB4FF; opacity: .75; font-weight: 400 }
 body.nocue .cue { display: none }
+html, body { overscroll-behavior: none }
+body.started { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
 #tap { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%,-50%); font: 700 24px 'Inter', sans-serif; color: #fff; background: rgba(0,0,0,.75); padding: 16px 28px; border-radius: 999px; display: none }
 </style>
 <link rel="stylesheet" href="deck.css?v=1c31df77">
 </head><body>
 <div id="start"><h1>AirwayOS</h1><button id="startbtn">▶&nbsp;&nbsp;Start presentation</button>
-<p>→ / Space / click : next &nbsp;·&nbsp; ← / right-click : back<br>F : fullscreen &nbsp;·&nbsp; N : notes &nbsp;·&nbsp; B : black screen &nbsp;·&nbsp; number + Enter : go to slide</p></div>
+<p>→ / Space / click : next &nbsp;·&nbsp; ← / right-click : back<br>F : fullscreen &nbsp;·&nbsp; N : notes &nbsp;·&nbsp; B : black screen &nbsp;·&nbsp; number + Enter : go to slide<br>Phone: tap or swipe left : next &nbsp;·&nbsp; swipe right : back</p></div>
 <div id="stage">
 <section id="cover" class="night" data-transition="fade" style="padding:0px; position:relative">
 <img src="assets/13d0bb2cba8efdf26457d4ba1dcf59b4.png" alt="Concept render: the thin round white wearable in front of a tilted phone showing the AirwayOS morning report, on a dark background." style="display:block; width:1920px; height:1080px; object-fit:cover">
@@ -727,8 +729,19 @@ addEventListener('keydown', e => {
   else if (k === 'c' || k === 'C') document.body.classList.toggle('nocue');
   else if (k === 'b' || k === 'B' || k === '.') document.body.classList.toggle('blackout');
 });
-document.addEventListener('click', e => { if (!document.body.classList.contains('started')) return; if (document.body.classList.contains('blackout')) { document.body.classList.remove('blackout'); return; } next(); });
-document.addEventListener('contextmenu', e => { if (document.body.classList.contains('started')) { e.preventDefault(); prev(); } });
+let tx = null, ty = null, tt = 0, lastTouch = 0, lastTouchNav = 0;
+const isOn = () => document.body.classList.contains('started');
+function touchNav(dir) { lastTouchNav = Date.now(); if (document.body.classList.contains('blackout')) { document.body.classList.remove('blackout'); return; } if (dir > 0) next(); else prev(); }
+document.addEventListener('touchstart', e => { lastTouch = Date.now(); if (e.touches.length !== 1) { tx = null; return; } tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchend', e => {
+  lastTouch = Date.now(); if (tx === null || !isOn()) { tx = null; return; }
+  if (e.target.closest && e.target.closest('#tap')) { tx = null; return; }
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty, dt = Date.now() - tt; tx = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) touchNav(dx < 0 ? 1 : -1);
+  else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 600) touchNav(1);
+}, { passive: true });
+document.addEventListener('click', e => { if (!isOn()) return; if (Date.now() - lastTouchNav < 700) return; if (document.body.classList.contains('blackout')) { document.body.classList.remove('blackout'); return; } next(); });
+document.addEventListener('contextmenu', e => { if (!isOn()) return; e.preventDefault(); if (Date.now() - lastTouch < 1500) return; prev(); });
 addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 1800); });
 const h = parseInt((location.hash || '').slice(1), 10);
 go(isNaN(h) ? 0 : h - 1);
