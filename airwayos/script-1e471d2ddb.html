@@ -13,8 +13,7 @@ html,body { overscroll-behavior:none; height:100%; background:#0b0c0f; color:#e5
 #timer { color:#f5f5f7; font:700 30px 'JetBrains Mono',monospace; min-width:110px; text-align:right }
 #main { display:grid; grid-template-columns: minmax(0,1fr) 30vw; gap:28px; height:calc(100% - 64px - 51px - 40px); padding:24px 28px 0 }
 #script { overflow-y:auto; padding-right:12px; padding-bottom:56px }
-#script.long p.l { font-size:calc(var(--fs,44px) * .78) }
-#script p.l { word-break:keep-all; font-size:var(--fs,44px); line-height:1.42; color:#b9bac0; font-weight:500; margin:0 0 .32em 0; letter-spacing:-.2px }
+#script p.l { word-break:keep-all; font-size:var(--fs,44px); line-height:1.34; color:#b9bac0; font-weight:500; margin:0 0 .2em 0; letter-spacing:-.2px }
 #script p.l b { color:#ffffff; font-weight:800 }
 #script p.l i { color:#FFB86B; font-style:normal; font-size:.62em; font-weight:600 }
 #script p.ko { display:none; margin-top:.8em; font-size:calc(var(--fs,44px) * .5); line-height:1.5; color:#8e8e93; word-break:normal }
@@ -40,7 +39,7 @@ body.showko #script p.ko { display:block }
 @media (max-width: 900px) {
   #top { gap:10px; padding:10px 14px; font-size:15px } #ttl { display:none } #chips { padding:8px 14px } #num { font-size:18px } #tm { font-size:13px } #timer { font-size:20px; min-width:64px }
   #main { display:flex; flex-direction:column-reverse; justify-content:flex-end; gap:10px; height:calc(100% - 50px - 51px - 64px); padding:10px 14px 0 }
-  #side { flex-direction:row; align-items:flex-start; gap:10px } #side .lab, #tbNext { display:none } #tbNow { width:46% }
+  #side { flex-direction:row; align-items:flex-start; gap:10px } #side .lab, #tbNext { display:none } #tbNow { width:34% }
   #script { flex:1; min-height:0 }
   #hint { display:none }
   #nav { position:fixed; left:0; right:0; bottom:0; height:64px; display:flex; gap:8px; padding:8px 10px; background:#0b0c0f; border-top:1px solid #22242a }
@@ -1315,9 +1314,20 @@ const nowS = [...document.querySelector('#tbNow .stage').children], nextS = [...
 nowS.forEach((s,i)=>{ const pg=s.querySelector('div.pg'); if(pg) pg.dataset.n=i+1; }); nextS.forEach((s,i)=>{ const pg=s.querySelector('div.pg'); if(pg) pg.dataset.n=i+1; });
 function fit() { document.querySelectorAll('.tb').forEach(tb => { tb.querySelector('.stage').style.transform = 'scale(' + (tb.clientWidth/1920) + ')'; }); }
 addEventListener('resize', fit);
-let fs = parseInt(localStorage.getItem('airwayos-fs') || '0', 10) || Math.round(Math.max(26, Math.min(60, innerWidth/34)));
-function setFs(v) { fs = Math.max(22, Math.min(90, v)); document.documentElement.style.setProperty('--fs', fs + 'px'); try { localStorage.setItem('airwayos-fs', fs); } catch(e) {} }
-setFs(fs);
+let saved = 0; try { saved = parseInt(localStorage.getItem('airwayos-fs2') || '0', 10) || 0; } catch(e) {}
+let fs = saved || Math.round(Math.max(26, Math.min(60, innerWidth/34)));
+function applyFs(v) { fs = Math.max(18, Math.min(90, v)); document.documentElement.style.setProperty('--fs', fs + 'px'); }
+function setFs(v) { applyFs(v); saved = fs; try { localStorage.setItem('airwayos-fs2', fs); } catch(e) {} }
+applyFs(fs);
+function autoFit() {
+  if (saved) return;
+  const sc = document.getElementById('script'); const keep = sc.innerHTML, top = sc.scrollTop;
+  const cap = Math.round(Math.max(26, Math.min(60, innerWidth/34)));
+  const fits = v => { applyFs(v); for (const d of D.slice(0,16)) for (const L of [d.ko, d.en]) { sc.innerHTML = L.map(l => '<p class="l">' + l + '</p>').join(''); if (sc.scrollHeight - 56 > sc.clientHeight + 1) return false; } return true; };
+  let best;
+  if (fits(cap)) best = cap; else { let lo = 18, hi = cap - 1; while (lo < hi) { const mid = Math.ceil((lo+hi)/2); if (fits(mid)) lo = mid; else hi = mid - 1; } best = lo; }
+  applyFs(best); sc.innerHTML = keep; sc.scrollTop = top;
+}
 function setLang(v) { lang = v; try { localStorage.setItem('airwayos-lang', v); } catch(e) {}
   document.documentElement.lang = v; const b = document.getElementById('langBtn'); if (b) b.textContent = v === 'ko' ? 'EN' : '한';
   if (cur >= 0) { const c = cur; cur = -1; show(c); } }
@@ -1328,7 +1338,7 @@ function show(i) {
   document.getElementById('ttl').textContent = lang === 'ko' ? d.title_ko : d.title_en;
   document.getElementById('tm').textContent = d.time;
   document.getElementById('script').innerHTML = L.map(l => '<p class="l">' + l + '</p>').join('');
-  document.getElementById('script').scrollTop = 0; document.getElementById('script').classList.toggle('long', L.join(' ').replace(/<[^>]+>/g,'').length > (lang === 'ko' ? 150 : 280));
+  document.getElementById('script').scrollTop = 0;
   nowS.forEach((s,k) => s.classList.toggle('on', k === i));
   nextS.forEach((s,k) => s.classList.toggle('on', k === i+1));
   history.replaceState(null, '', '#' + (i+1));
@@ -1362,5 +1372,7 @@ try { history.pushState({ guard:1 }, '', location.href); } catch(e) {}
 addEventListener('popstate', () => { if (Date.now() - lastSwipe > 900) show(cur-1); try { history.pushState({ guard:1 }, '', '#' + (cur+1)); } catch(e) {} });
 zone.addEventListener('click', e => { if (swiped) { swiped = false; return; } show(cur+1); });
 setLang(lang); const h = parseInt((location.hash||'').slice(1), 10); show(isNaN(h) ? 0 : h-1); fit(); setTimeout(fit, 300);
+autoFit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(autoFit);
+let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(autoFit, 200); });
 })();
 </script></body></html>
